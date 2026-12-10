@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "seed:admin": "tsx scripts/seed-admin.ts"
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "reset:password": "tsx scripts/reset-password.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",

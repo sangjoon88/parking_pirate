@@ -6,6 +6,7 @@ import { useConfirm, useToast } from "@/components/feedback";
 import InstallGuide from "@/components/InstallGuide";
 import Nickname from "@/components/Nickname";
 import PageHeader from "@/components/PageHeader";
+import PasswordChange from "@/components/PasswordChange";
 import { Button, ErrorText } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateTime, duration } from "@/lib/format";
@@ -433,6 +434,8 @@ ${fx.desc}`)}
             </div>
           </section>
         )}
+
+        {me && <PasswordChange />}
 
         <InstallGuide />
       </div>
