@@ -10,7 +10,7 @@ const iso = (v: Date | null) => (v ? v.toISOString() : null);
 
 /** 해적단 화면 전체 상태 */
 export async function fleetState(userId: string): Promise<FleetState> {
-  const [crews, balance, raids, targets, battleRes, paidRes] = await Promise.all([
+  const [crews, balance, raids, targets, battleRes, paidRes, roleRes] = await Promise.all([
     loadCrews(),
     balanceOf(userId),
     raidsToday(db, userId),
@@ -24,6 +24,7 @@ export async function fleetState(userId: string): Promise<FleetState> {
       select coalesce(-sum(l.amount), 0) as paid from doubloon_logs l join crews c on c.user_id = l.user_id
       where l.user_id = ${userId} and l.reason = 'tribute_paid' and l.ref_id = c.vassal_battle_id::text
     `),
+    db.execute<{ role: string }>(sql`select role from users where id = ${userId}`),
   ]);
   const now = Date.now();
   const mine = crews.get(userId) ?? null;
@@ -83,5 +84,6 @@ export async function fleetState(userId: string): Promise<FleetState> {
     .sort((a, b) => Number(b.attack.ok) - Number(a.attack.ok) || b.power - a.power);
 
   const battles: BattleView[] = battleRes.rows.map((b) => ({ id: b.id, createdAt: new Date(b.created_at).toISOString(), log: b.log }));
-  return { me: { id: userId, balance }, crew, rivals, battles, raidsLeft: Math.max(0, NAVAL.raidsPerDay - raids.raids) };
+  const isAdmin = roleRes.rows[0]?.role === "admin";
+  return { me: { id: userId, balance, isAdmin }, crew, rivals, battles, raidsLeft: Math.max(0, NAVAL.raidsPerDay - raids.raids) };
 }

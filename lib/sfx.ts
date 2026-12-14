@@ -191,6 +191,26 @@ export const sfx = {
     }
     buzz([60, 30, 140]);
   },
+  /** 앵무새 떼: 높고 짧은 꽥꽥 여러 번 */
+  squawk() {
+    if (!sfxOn()) return;
+    const a = ac();
+    if (!a) return;
+    for (let i = 0; i < 4; i++) {
+      const t = a.currentTime + i * 0.09 + Math.random() * 0.04;
+      const o = a.createOscillator();
+      o.type = "square";
+      const f = 1400 + Math.random() * 700;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.08);
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.05, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      o.connect(g).connect(a.destination);
+      o.start(t);
+      o.stop(t + 0.1);
+    }
+  },
   /** 금화 짤랑 */
   coin() {
     if (sfxOn()) [1319, 1568].forEach((f, i) => tone(f, i * 0.07, 0.15, 0.05));

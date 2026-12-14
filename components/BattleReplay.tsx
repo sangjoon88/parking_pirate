@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { drawBattle, endTime, H, shotTime, T, W } from "@/lib/battleScene";
 import type { BattleView } from "@/lib/fleetTypes";
-import { DUTCHMAN_TIER, itemOf } from "@/lib/naval";
+import { DUTCHMAN_TIER, itemOf, PARROT_SHIP_TIER } from "@/lib/naval";
 import { ITEM_PX } from "@/lib/pixelIcons";
 import { setSfxOn, sfx, sfxOn } from "@/lib/sfx";
 import Px from "./Px";
@@ -50,6 +50,7 @@ export default function BattleReplay({ battle, myId, onClose }: { battle: Battle
           if (skipRef.current === 0) {
             if (kraken) sfx.kraken();
             else sfx.fire(weapon);
+            if (s.taunt && (log.a.shipTier === PARROT_SHIP_TIER || log.d.shipTier === PARROT_SHIP_TIER)) sfx.squawk();
           }
         }
         if (landedRef.current < idx && t >= shotTime(idx) + T.shot * T.flight) {

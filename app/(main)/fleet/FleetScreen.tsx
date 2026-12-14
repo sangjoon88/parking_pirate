@@ -9,7 +9,7 @@ import { Button, ErrorText } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { BattleView, CrewView, FleetState, RivalView } from "@/lib/fleetTypes";
-import { ITEMS, NAVAL, nextShip, NPCS, npcName, repairCost, shipOf, type ItemDef } from "@/lib/naval";
+import { ITEMS, NAVAL, nextShip, NPCS, npcName, repairCost, SHIPS, shipOf, type ItemDef } from "@/lib/naval";
 import { ITEM_PX } from "@/lib/pixelIcons";
 import { shipSvg } from "@/lib/shipSprites";
 import Px from "@/components/Px";
@@ -54,6 +54,20 @@ export default function FleetScreen() {
     setBusy(true);
     try {
       const res = await api<{ message: string; state: FleetState }>("/api/fleet/buy", { method: "POST", json });
+      setState(res.state);
+      showToast(res.message);
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** GM 전용: 배를 바로 바꾼다 (금화 없음, 서버에서 관리자 확인) */
+  async function gmShip(tier: number) {
+    setBusy(true);
+    try {
+      const res = await api<{ message: string; state: FleetState }>("/api/fleet/gm", { method: "POST", json: { tier } });
       setState(res.state);
       showToast(res.message);
     } catch (e) {
@@ -124,7 +138,12 @@ export default function FleetScreen() {
             </div>
 
             {tab === "sea" && <SeaTab state={state!} busy={busy} onAttack={attack} />}
-            {tab === "yard" && <YardTab crew={crew} balance={balance} busy={busy} onBuy={buy} />}
+            {tab === "yard" && (
+              <>
+                {state.me.isAdmin && <GmShipPanel current={crew.shipTier} busy={busy} onPick={gmShip} />}
+                <YardTab crew={crew} balance={balance} busy={busy} onBuy={buy} />
+              </>
+            )}
             {tab === "npc" && <NpcTab crew={crew} balance={balance} busy={busy} onBuy={buy} />}
             {tab === "log" && <LogTab battles={state!.battles} myId={state!.me.id} onOpen={setReplay} />}
           </>
@@ -309,6 +328,49 @@ function SeaTab({ state, busy, onAttack }: { state: FleetState; busy: boolean; o
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** GM 전용 배 고르기: GM 전용 배를 위에, 일반 배는 아래 작은 줄로 */
+function GmShipPanel({ current, busy, onPick }: { current: number; busy: boolean; onPick: (tier: number) => void }) {
+  const gm = SHIPS.filter((s) => s.gmOnly);
+  const normal = SHIPS.filter((s) => !s.gmOnly);
+  return (
+    <section className="mb-5 border-2 border-purple-500/60 bg-sea-800 p-3 shadow-[2px_2px_0_rgba(0,0,0,.4)]">
+      <h2 className="mb-1 font-black text-purple-300">GM 전용 배</h2>
+      <p className="mb-3 text-xs text-slate-400">조선소에서 팔지 않는 배예요. 금화 없이 바로 갈아타고 체력도 가득 차요.</p>
+      <ul className="space-y-2">
+        {gm.map((s) => (
+          <li key={s.tier} className="flex items-center gap-3">
+            <div className="w-20 shrink-0" dangerouslySetInnerHTML={{ __html: shipSvg(s.tier, 4) }} />
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="font-black">{s.name}</div>
+              <div className="text-xs text-slate-400">{s.desc}</div>
+            </div>
+            <button
+              disabled={busy || current === s.tier}
+              onClick={() => onPick(s.tier)}
+              className="h-11 shrink-0 bg-purple-500 px-3 text-sm font-black text-white shadow-[2px_2px_0_rgba(0,0,0,.5)] disabled:opacity-40"
+            >
+              {current === s.tier ? "타는 중" : "타기"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
+        <span className="w-full text-xs text-slate-400">일반 배로 돌아가기</span>
+        {normal.map((s) => (
+          <button
+            key={s.tier}
+            disabled={busy || current === s.tier}
+            onClick={() => onPick(s.tier)}
+            className="h-9 bg-sea-700 px-2.5 text-xs font-bold disabled:opacity-40"
+          >
+            {s.name}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

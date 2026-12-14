@@ -1,7 +1,8 @@
 /**
  * GM(관리자) 해적단의 배를 GM 전용 배(플라잉 더치맨)로 바꾸거나 되돌린다. 체력은 가득 채운다.
  * 사용법: npm run gm:ship            → 플라잉 더치맨
- *         npm run gm:ship -- <단계>  → 그 단계로 (예: 5 = 유령선)
+ *         npm run gm:ship -- <단계>  → 그 단계로 (예: 5 = 유령선, 7 = 꽥꽥 반란호)
+ * 앱의 해적단 > 조선소 탭에서도 GM이 직접 고를 수 있다.
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });

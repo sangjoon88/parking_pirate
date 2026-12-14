@@ -4,7 +4,7 @@
  * React와 무관한 순수 그리기 코드라, 같은 시간이면 항상 같은 그림이 나온다.
  */
 import type { BattleLog } from "./fleetTypes";
-import { DUTCHMAN_TIER } from "./naval";
+import { DUTCHMAN_TIER, PARROT_SHIP_TIER } from "./naval";
 import { SHIP_PALETTE, SHIP_ROWS } from "./shipSprites";
 
 export const W = 192;
@@ -335,6 +335,26 @@ function drawKraken(ctx: CanvasRenderingContext2D, target: Pt, k: number, impact
   }
 }
 
+/** 꽥꽥 반란호 위를 빙빙 도는 앵무새 떼 (날갯짓 2프레임) */
+function drawParrotFlock(ctx: CanvasRenderingContext2D, center: Pt, t: number, excited: boolean) {
+  const colors = ["#22c55e", "#dc2626", "#3b82f6", "#facc15"];
+  const n = 14;
+  for (let j = 0; j < n; j++) {
+    const sp = (excited ? 0.006 : 0.003) * (j % 2 ? 1 : -1);
+    const ang = t * sp + j * ((Math.PI * 2) / n);
+    const r = 14 + (j % 4) * 5;
+    const x = Math.round(center.x + Math.cos(ang) * r);
+    const y = Math.round(center.y - 34 + Math.sin(ang) * r * 0.35 - (j % 3) * 3);
+    const flap = Math.floor(t / 110 + j) % 2;
+    ctx.fillStyle = colors[j % colors.length];
+    ctx.fillRect(x, y, 2, 1);
+    ctx.fillRect(x - 1, y - (flap ? 1 : -1), 1, 1);
+    ctx.fillRect(x + 2, y - (flap ? 1 : -1), 1, 1);
+    ctx.fillStyle = "#f5c451";
+    ctx.fillRect(x + (Math.cos(ang) * sp > 0 ? -1 : 2), y, 1, 1);
+  }
+}
+
 /** 앞쪽 바다: 배 아랫부분을 덮어 물에 떠 있는 것처럼 보이게 */
 function drawSea(ctx: CanvasRenderingContext2D, t: number, storm = false) {
   const c = storm
@@ -484,6 +504,10 @@ export function drawBattle(ctx: CanvasRenderingContext2D, t: number, log: Battle
   }
   drawSea(ctx, t, storm);
   if (storm) drawLightning(ctx, t);
+  for (const side of ["a", "d"] as const) {
+    const tier = side === "a" ? log.a.shipTier : log.d.shipTier;
+    if (tier === PARROT_SHIP_TIER && !(side === loser && sinkAge > 0.3)) drawParrotFlock(ctx, shipPos(side, t), t, !!cur);
+  }
 
   // 가라앉은 자리엔 해골 깃발만 둥둥
   if (sinkAge >= 1) {

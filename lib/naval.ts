@@ -19,6 +19,10 @@ export type ShipDef = {
   desc: string;
   /** GM(관리자)만 가질 수 있는 배. 조선소에서 팔지 않는다 */
   gmOnly?: boolean;
+  /** 적 명중률을 최종 계산 뒤에 이만큼(%p) 더 깎는다 (최소 1%) */
+  enemyHitPenalty?: number;
+  /** 배에 사는 앵무새 수: 있으면 매 포격마다 강화된 약 올리기 */
+  parrots?: number;
 };
 
 export const SHIPS: ShipDef[] = [
@@ -29,10 +33,26 @@ export const SHIPS: ShipDef[] = [
   { tier: 4, name: "철갑 함선", hp: 240, atk: 23, def: 9, weaponSlots: 3, armorSlots: 3, price: 700, desc: "포탑이 달린 강철 군함" },
   { tier: 5, name: "유령선", hp: 320, atk: 28, def: 12, weaponSlots: 4, armorSlots: 3, price: 1200, desc: "바다의 전설. 아무도 침몰시키지 못했다" },
   { tier: 6, name: "플라잉 더치맨", hp: 2000, atk: 120, def: 80, weaponSlots: 6, armorSlots: 6, price: 0, desc: "영원히 바다를 떠도는 저주받은 배. 크라켄을 부른다 (GM 전용)", gmOnly: true },
+  {
+    tier: 7,
+    name: "꽥꽥 반란호",
+    hp: 180,
+    atk: 18,
+    def: 6,
+    weaponSlots: 3,
+    armorSlots: 2,
+    price: 0,
+    desc: "앵무새 33마리가 반란을 일으켜 차지한 해적선. 적 명중 −99%, 쉬지 않고 약 올림 (GM 전용)",
+    gmOnly: true,
+    enemyHitPenalty: 99,
+    parrots: 33,
+  },
 ];
 
 /** GM 전용 배 단계 (해전 연출: 폭풍 + 크라켄) */
 export const DUTCHMAN_TIER = 6;
+/** GM 전용 배 단계 (해전 연출: 앵무새 떼) */
+export const PARROT_SHIP_TIER = 7;
 
 /** 조선소에서 살 수 있는 다음 배 (GM 전용 배는 팔지 않는다) */
 export function nextShip(tier: number): ShipDef | undefined {
@@ -117,6 +137,29 @@ export const TAUNTS = [
   "꽥! 돛 꿰매러 집에 가라!",
 ];
 
+/** 꽥꽥 반란호의 앵무새 떼가 매 포격마다 외치는 말 */
+export const MEGA_TAUNTS = [
+  "꽥꽥꽥! 33마리가 다 너 보고 웃는 중!",
+  "꽥! 대포를 거꾸로 들었냐? 깃털 하나 못 건드리네!",
+  "꽥꽥! 우리 막내가 그러는데 너 조준 실력은 갈매기 이하래!",
+  "꽥! 그 배 아직 떠 있는 거 신기하다!",
+  "꽥꽥꽥! 항복하면 해바라기씨 하나 줄게. 딱 하나!",
+  "꽥! 맞히는 법 알려 줄까? 돈 내!",
+  "꽥꽥! 방금 그거 공격이었어? 하품인 줄!",
+  "꽥! 너네 선장 별명 '헛방'이라며!",
+  "꽥꽥꽥! 33 대 1! 아니 33 대 0.5!",
+  "꽥! 앵무새한테 지는 해적단, 새 소식에 올려 줄게!",
+  "꽥꽥! 깃털 날리는 소리 들리지? 그게 우리 웃음소리야!",
+  "꽥! 다음 생엔 허수아비로 태어나라!",
+];
+/** 적 포격이 빗나갔을 때 */
+export const MEGA_TAUNTS_DODGE = [
+  "꽥꽥! 날개 한 번 펄럭였을 뿐인데?",
+  "꽥! 바다에 대고 쏘면 물고기가 아파!",
+  "꽥꽥꽥! 또 빗나갔대요~ 또 빗나갔대요~",
+  "꽥! 33마리 중에 한 마리만 맞혀 봐!",
+];
+
 export type Loadout = {
   shipTier: number;
   items: Record<string, number>;
@@ -134,6 +177,10 @@ export type CrewStats = {
   crit: number; // 치명타 %
   initiative: number;
   taunt: boolean;
+  /** 적 명중 최종 감소 (%p, 배 특성) */
+  hitPenalty: number;
+  /** 앵무새 떼: 매 포격 강화된 약 올리기 */
+  megaTaunt: boolean;
   /** 실제로 장착된 장비 (슬롯 수만큼 좋은 것부터) */
   equipped: { id: string; count: number }[];
   breakReduce: number;
@@ -185,6 +232,8 @@ export function statsOf(l: Loadout): CrewStats {
     crit: 12 + lv("gunner") * 5,
     initiative: lv("navigator"),
     taunt: lv("parrot") > 0,
+    hitPenalty: ship.enemyHitPenalty ?? 0,
+    megaTaunt: (ship.parrots ?? 0) > 0,
     equipped: [...weapons, ...armors].map(({ id, count }) => ({ id, count })),
     breakReduce: lv("carpenter") * 8,
   };
@@ -231,7 +280,8 @@ export function simulate(
       if (hpA <= 0 || hpD <= 0) break;
       const me = by === "a" ? a : d;
       const foe = by === "a" ? d : a;
-      const hitChance = Math.min(95, Math.max(40, 78 + me.hit - foe.evade));
+      let hitChance = Math.min(95, Math.max(40, 78 + me.hit - foe.evade));
+      if (foe.hitPenalty) hitChance = Math.max(1, hitChance - foe.hitPenalty);
       const hit = rng() * 100 < hitChance;
       const crit = hit && rng() * 100 < me.crit;
       let dmg = 0;
@@ -243,8 +293,11 @@ export function simulate(
         else hpA = Math.max(0, hpA - dmg);
       }
       const shot: Shot = { by, hit, crit, dmg, hpA, hpD };
+      // 앵무새 떼(꽥꽥 반란호): 내가 쏠 때마다, 적이 빗나갈 때마다 약 올리기
+      if (me.megaTaunt) shot.taunt = MEGA_TAUNTS[Math.floor(rng() * MEGA_TAUNTS.length)];
+      else if (foe.megaTaunt && !hit) shot.taunt = MEGA_TAUNTS_DODGE[Math.floor(rng() * MEGA_TAUNTS_DODGE.length)];
       // 앵무새가 있으면 가끔 약 올리기
-      if (me.taunt && rng() < 0.3) shot.taunt = TAUNTS[Math.floor(rng() * TAUNTS.length)];
+      else if (me.taunt && rng() < 0.3) shot.taunt = TAUNTS[Math.floor(rng() * TAUNTS.length)];
       shots.push(shot);
     }
   }

@@ -107,6 +107,21 @@ export const SHIP_ROWS: string[][] = [
     "..dKKnKKKKnKKKKKd...",
     "...q..c....q..c..q..",
   ],
+  // 7 꽥꽥 반란호 (GM 전용): 돛대 꼭대기·돛·뱃전까지 앵무새가 빼곡
+  [
+    "..ZZW....RRW...UUW..",
+    "...M......M.....M...",
+    ".SSSSS..SSSSS..SSSS.",
+    ".SZSRS..SUSZS..SRSU.",
+    ".SSSSS..SSSSS..SSSS.",
+    "..RWM.ZW..M.UW..M...",
+    "...M......M.....M...",
+    "XXZXRXUXZXRXUXZXRXXX",
+    "XHLHHHHHHHHHHHHHHHHX",
+    ".HWhhWhhWhhWhhWhhWH.",
+    "..hhhhhhhhhhhhhhhh..",
+    "....................",
+  ],
 ];
 
 export const SHIP_PALETTE: Record<string, string> = {
@@ -141,6 +156,9 @@ export const SHIP_PALETTE: Record<string, string> = {
   O: "#e7e5e4", // 해골 선수상
   n: "#57534e", // 따개비
   d: "#14532d", // 선체 아래 초록 빛
+  // 꽥꽥 반란호 앵무새
+  Z: "#22c55e",
+  U: "#3b82f6",
 };
 
 export function shipSvg(tier: number, scale: number, flip = false): string {

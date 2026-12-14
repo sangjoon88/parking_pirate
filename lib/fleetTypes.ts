@@ -62,7 +62,7 @@ export type Gear = { weapon: string | null; armor: string | null };
 export type BattleView = { id: string; createdAt: string; log: BattleLog };
 
 export type FleetState = {
-  me: { id: string; balance: number };
+  me: { id: string; balance: number; isAdmin: boolean };
   crew: CrewView | null;
   rivals: RivalView[];
   battles: BattleView[];
