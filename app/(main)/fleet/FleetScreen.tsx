@@ -9,7 +9,7 @@ import { Button, ErrorText } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { BattleView, CrewView, FleetState, RivalView } from "@/lib/fleetTypes";
-import { ITEMS, NAVAL, NPCS, npcName, repairCost, SHIPS, shipOf, type ItemDef } from "@/lib/naval";
+import { ITEMS, NAVAL, nextShip, NPCS, npcName, repairCost, shipOf, type ItemDef } from "@/lib/naval";
 import { ITEM_PX } from "@/lib/pixelIcons";
 import { shipSvg } from "@/lib/shipSprites";
 import Px from "@/components/Px";
@@ -316,7 +316,7 @@ function SeaTab({ state, busy, onAttack }: { state: FleetState; busy: boolean; o
 type BuyFn = (json: Record<string, unknown>, title: string, message: string) => void;
 
 function YardTab({ crew, balance, busy, onBuy }: { crew: CrewView; balance: number; busy: boolean; onBuy: BuyFn }) {
-  const next = SHIPS[crew.shipTier + 1];
+  const next = nextShip(crew.shipTier);
   const ship = shipOf(crew.shipTier);
   return (
     <section className="space-y-5">

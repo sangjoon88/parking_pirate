@@ -4,6 +4,7 @@
  * React와 무관한 순수 그리기 코드라, 같은 시간이면 항상 같은 그림이 나온다.
  */
 import type { BattleLog } from "./fleetTypes";
+import { DUTCHMAN_TIER } from "./naval";
 import { SHIP_PALETTE, SHIP_ROWS } from "./shipSprites";
 
 export const W = 192;
@@ -99,6 +100,24 @@ function shipCanvas(tier: number): HTMLCanvasElement {
   return c;
 }
 
+/** 플라잉 더치맨 둘레의 초록 유령빛: 배 모양 실루엣을 초록으로 칠해 둔다 */
+const auraCache = new Map<number, HTMLCanvasElement>();
+function auraCanvas(tier: number): HTMLCanvasElement {
+  const hit = auraCache.get(tier);
+  if (hit) return hit;
+  const src = shipCanvas(tier);
+  const c = document.createElement("canvas");
+  c.width = src.width;
+  c.height = src.height;
+  const g = c.getContext("2d")!;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#4ade80";
+  g.fillRect(0, 0, c.width, c.height);
+  auraCache.set(tier, c);
+  return c;
+}
+
 type Pt = { x: number; y: number };
 
 function shipPos(side: "a" | "d", t: number): Pt {
@@ -124,8 +143,18 @@ function drawShip(
   ctx.rotate(slope * 0.6 + opts.sink * 0.55 * dir);
   if (flip) ctx.scale(-1, 1);
   if (tier === 5) ctx.globalAlpha = 0.85;
+  const sx = -Math.round((img.width * SHIP_SCALE) / 2);
+  const sw = img.width * SHIP_SCALE;
+  const sh = img.height * SHIP_SCALE;
+  if (tier === DUTCHMAN_TIER) {
+    // 일렁이는 초록 테두리
+    const aura = auraCanvas(tier);
+    ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 0.006);
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(aura, sx + dx, -9 * SHIP_SCALE + dy, sw, sh);
+    ctx.globalAlpha = 1;
+  }
   // 배 그림의 9번째 줄(선체 중간)이 수면에 오게
-  ctx.drawImage(img, -Math.round((img.width * SHIP_SCALE) / 2), -9 * SHIP_SCALE, img.width * SHIP_SCALE, img.height * SHIP_SCALE);
+  ctx.drawImage(img, sx, -9 * SHIP_SCALE, sw, sh);
   ctx.globalAlpha = 1;
   // 돛대 위 깃발 (펄럭임 2프레임). 이기면 금색 큰 깃발
   if (opts.sink < 0.6) {
@@ -150,8 +179,10 @@ function drawShip(
   ctx.restore();
 }
 
-function drawSky(ctx: CanvasRenderingContext2D, t: number) {
-  const bands = ["#4ea6e0", "#63b2e6", "#7cc0ec", "#98cef1", "#b7ddf5"];
+function drawSky(ctx: CanvasRenderingContext2D, t: number, storm = false) {
+  const bands = storm
+    ? ["#11141d", "#171b27", "#1d2331", "#242b3b", "#2c3446"]
+    : ["#4ea6e0", "#63b2e6", "#7cc0ec", "#98cef1", "#b7ddf5"];
   const bh = Math.ceil(HORIZON / bands.length);
   bands.forEach((c, i) => {
     ctx.fillStyle = c;
@@ -162,6 +193,10 @@ function drawSky(ctx: CanvasRenderingContext2D, t: number) {
       for (let x = 0; x < W; x += 2) ctx.fillRect(x + (i % 2), i * bh, 1, 1);
     }
   });
+  if (storm) {
+    drawStormClouds(ctx, t);
+    return;
+  }
   // 해
   ctx.fillStyle = "#fde68a";
   for (let dy = -6; dy <= 6; dy++) {
@@ -198,18 +233,123 @@ function drawSky(ctx: CanvasRenderingContext2D, t: number) {
   ctx.fillRect(0, HORIZON, W, 1);
 }
 
+/** 폭풍: 먹구름, 검은 바다 (플라잉 더치맨이 나오는 해전) */
+function drawStormClouds(ctx: CanvasRenderingContext2D, t: number) {
+  [
+    [0, 4, 0.006],
+    [60, 12, 0.004],
+    [120, 2, 0.005],
+    [170, 16, 0.0035],
+  ].forEach(([bx, by, sp]) => {
+    const x = Math.round(((bx + t * sp) % (W + 50)) - 40);
+    ctx.fillStyle = "#3a4152";
+    ctx.fillRect(x + 6, by, 20, 4);
+    ctx.fillRect(x, by + 4, 34, 4);
+    ctx.fillStyle = "#2a303d";
+    ctx.fillRect(x + 2, by + 8, 30, 2);
+  });
+  ctx.fillStyle = "#1c2a3a";
+  ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  ctx.fillStyle = "#2b3d52";
+  for (let y = HORIZON + 2; y < SEA_Y - 2; y += 4) {
+    const off = Math.floor(t * 0.014 + y * 3) % 20;
+    for (let x = -20 + off; x < W; x += 20) ctx.fillRect(x, y, 5, 1);
+  }
+  ctx.fillStyle = "#56657a";
+  ctx.fillRect(0, HORIZON, W, 1);
+}
+
+/** 번개: 몇 초마다 한 번 번쩍 (지그재그 줄기 + 화면 섬광) */
+function drawLightning(ctx: CanvasRenderingContext2D, t: number) {
+  const cycle = 2300;
+  const n = Math.floor(t / cycle);
+  const age = t - n * cycle;
+  if (age > 140 || n % 2 === 1) return;
+  ctx.fillStyle = "rgba(220,230,255,0.28)";
+  ctx.fillRect(0, 0, W, H);
+  let x = Math.round(30 + rnd(n, 1) * 130);
+  ctx.fillStyle = "#f8fafc";
+  for (let y = 0; y < HORIZON + 4; y += 3) {
+    ctx.fillRect(x, y, 1, 3);
+    x += Math.round((rnd(n, y) - 0.5) * 6);
+  }
+}
+
+/** 크라켄 촉수 하나: 물속(bx, by)에서 len만큼 솟아오름. bend는 끝이 기우는 방향과 세기 */
+function tentacle(ctx: CanvasRenderingContext2D, bx: number, by: number, len: number, bend: number, t: number, seed: number) {
+  if (len < 1) return;
+  for (let s = 0; s < len; s++) {
+    const q = s / len;
+    const x = Math.round(bx + Math.sin(q * 3.2 + t * 0.009 + seed) * 2.5 * q + bend * q * q * 12);
+    const y = Math.round(by - s);
+    const w = Math.max(1, Math.round(5 * (1 - q * 0.85)));
+    ctx.fillStyle = "#2a0a1f";
+    ctx.fillRect(x - (w >> 1) - 1, y, w + 2, 1);
+    ctx.fillStyle = s % 2 ? "#7e1d4f" : "#6b1843";
+    ctx.fillRect(x - (w >> 1), y, w, 1);
+    // 빨판
+    if (s % 3 === 1 && w >= 3) {
+      ctx.fillStyle = "#f9a8d4";
+      ctx.fillRect(x - (w >> 1) + (bend > 0 ? 0 : w - 1), y, 1, 1);
+    }
+  }
+}
+
+/** 크라켄 공격: 날아가는 동안 촉수가 솟고, 맞는 순간 배를 내려친다 (빗나가면 옆 바다를 친다) */
+function drawKraken(ctx: CanvasRenderingContext2D, target: Pt, k: number, impact: number, hit: boolean, t: number, i: number) {
+  const water = SEA_Y + 4;
+  // 물속에서 번뜩이는 눈
+  if (k < 0.45) {
+    const blink = Math.floor(t / 90) % 5 !== 0;
+    if (blink) {
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(Math.round(target.x - 6), water + 6, 2, 1);
+      ctx.fillRect(Math.round(target.x + 5), water + 6, 2, 1);
+    }
+  }
+  const legs = [
+    { dx: -20, bend: 1, max: 34 },
+    { dx: 19, bend: -1, max: 38 },
+    { dx: -9, bend: 0.6, max: 26 },
+  ];
+  const off = hit ? 0 : (rnd(i, 4) > 0.5 ? 34 : -34);
+  legs.forEach((leg, j) => {
+    let len: number;
+    let bend = leg.bend * 0.3;
+    if (k < T.flight) {
+      const rise = Math.min(1, k / T.flight);
+      len = leg.max * (1 - (1 - rise) * (1 - rise));
+    } else {
+      // 내려치기: 끝이 배 쪽으로 휘며 짧아짐
+      const s = Math.min(1, impact * 1.6);
+      bend = leg.bend * (0.3 + s * 1.2);
+      len = leg.max * (1 - s * 0.75);
+    }
+    tentacle(ctx, target.x + leg.dx + off, water, Math.round(len), bend, t, i * 3 + j);
+  });
+  if (k >= T.flight) {
+    const at = { x: target.x + off, y: hit ? target.y - 6 : water - 2 };
+    burst(ctx, at, impact, i + 300, 26, 20, ["#ffffff", "#cfe8f7", "#7dd3fc", "#1c2a3a"], 22);
+    // 먹물
+    burst(ctx, { x: at.x, y: water + 2 }, impact, i + 600, 14, 12, ["#1a1d2b", "#2a0a1f", "#0b0f0e"], 4);
+  }
+}
+
 /** 앞쪽 바다: 배 아랫부분을 덮어 물에 떠 있는 것처럼 보이게 */
-function drawSea(ctx: CanvasRenderingContext2D, t: number) {
+function drawSea(ctx: CanvasRenderingContext2D, t: number, storm = false) {
+  const c = storm
+    ? ["#1f3346", "#182a3b", "#10202e", "#6b8399", "#24394d"]
+    : ["#2f74b8", "#245d9a", "#1b4a7e", "#9fd2f2", "#3b86c9"];
   for (let x = 0; x < W; x++) {
-    const y = Math.round(SEA_Y + wave(x, t)) + 2;
-    ctx.fillStyle = "#2f74b8";
+    const y = Math.round(SEA_Y + wave(x, t) * (storm ? 1.8 : 1)) + 2;
+    ctx.fillStyle = c[0];
     ctx.fillRect(x, y, 1, 8);
-    ctx.fillStyle = "#245d9a";
+    ctx.fillStyle = c[1];
     ctx.fillRect(x, y + 8, 1, 12);
-    ctx.fillStyle = "#1b4a7e";
+    ctx.fillStyle = c[2];
     ctx.fillRect(x, y + 20, 1, H - y - 20);
     // 물마루: 밝은 선 + 가끔 흰 거품
-    ctx.fillStyle = "#9fd2f2";
+    ctx.fillStyle = c[3];
     ctx.fillRect(x, y, 1, 1);
     if (Math.sin(x * 0.5 + t * 0.006) > 0.85) {
       ctx.fillStyle = "#ffffff";
@@ -217,7 +357,7 @@ function drawSea(ctx: CanvasRenderingContext2D, t: number) {
     }
   }
   // 깊은 곳의 반짝이는 결
-  ctx.fillStyle = "#3b86c9";
+  ctx.fillStyle = c[4];
   for (let row = 0; row < 4; row++) {
     const y = SEA_Y + 10 + row * 8;
     const off = Math.floor(t * (0.012 + row * 0.004)) % 32;
@@ -323,11 +463,14 @@ export function drawBattle(ctx: CanvasRenderingContext2D, t: number, log: Battle
 
   ctx.save();
   // 치명타·현무 명중 순간 화면 흔들림
-  if (cur && cur.hit && impact >= 0 && impact < 0.35 && (cur.crit || weaponOf(cur.by) === "hyunmoo")) {
+  const krakenHit = !!cur && (cur.by === "a" ? log.a.shipTier : log.d.shipTier) === DUTCHMAN_TIER;
+  if (cur && cur.hit && impact >= 0 && impact < 0.35 && (cur.crit || krakenHit || weaponOf(cur.by) === "hyunmoo")) {
     ctx.translate(Math.floor(t / 30) % 2 ? 2 : -2, Math.floor(t / 45) % 2 ? 1 : -1);
   }
   ctx.imageSmoothingEnabled = false;
-  drawSky(ctx, t);
+  const storm = log.a.shipTier === DUTCHMAN_TIER || log.d.shipTier === DUTCHMAN_TIER;
+  const krakenBy = (by: "a" | "d") => (by === "a" ? log.a.shipTier : log.d.shipTier) === DUTCHMAN_TIER;
+  drawSky(ctx, t, storm);
 
   for (const side of ["a", "d"] as const) {
     const tier = side === "a" ? log.a.shipTier : log.d.shipTier;
@@ -339,7 +482,8 @@ export function drawBattle(ctx: CanvasRenderingContext2D, t: number, log: Battle
       ended,
     });
   }
-  drawSea(ctx, t);
+  drawSea(ctx, t, storm);
+  if (storm) drawLightning(ctx, t);
 
   // 가라앉은 자리엔 해골 깃발만 둥둥
   if (sinkAge >= 1) {
@@ -356,7 +500,15 @@ export function drawBattle(ctx: CanvasRenderingContext2D, t: number, log: Battle
     ctx.fillRect(fx + 4, fy + 3, 1, 1);
   }
 
-  if (cur) {
+  if (cur && krakenBy(cur.by)) {
+    const target: "a" | "d" = cur.by === "a" ? "d" : "a";
+    const tp = shipPos(target, shotTime(idx));
+    drawKraken(ctx, tp, k, impact, cur.hit, t, idx);
+    if (k >= T.flight) {
+      if (cur.hit) text(ctx, `-${cur.dmg}${cur.crit ? "!" : ""}`, tp.x, tp.y - 30 - impact * 10, "#f9a8d4", 2);
+      else text(ctx, "MISS", tp.x, tp.y - 28 - impact * 6, "#cfe8f7");
+    }
+  } else if (cur) {
     const dir = cur.by === "a" ? 1 : -1;
     const g = shotGeo(cur.by, cur.hit, idx, shotTime(idx));
     const weapon = weaponOf(cur.by);

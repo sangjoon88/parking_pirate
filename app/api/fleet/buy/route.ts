@@ -4,7 +4,7 @@ import { crews } from "@/db/schema";
 import { bad, handle, HttpError, readJson, requireUser } from "@/lib/auth";
 import { spend } from "@/lib/doubloons";
 import { fleetState } from "@/lib/fleetState";
-import { ITEM_BUY_MAX, itemOf, npcOf, repairCost, SHIPS, statsOf } from "@/lib/naval";
+import { ITEM_BUY_MAX, itemOf, nextShip, npcOf, repairCost, statsOf } from "@/lib/naval";
 import { loadCrews } from "@/lib/navalServer";
 
 /**
@@ -20,7 +20,7 @@ export const POST = handle(async (req: Request) => {
   let message = "";
 
   if (kind === "ship") {
-    const next = SHIPS[crew.shipTier + 1];
+    const next = nextShip(crew.shipTier);
     if (!next) bad("이미 가장 좋은 배예요.");
     const newMax = statsOf({ ...crew.loadout, shipTier: next.tier }).maxHp;
     const hp = Math.min(newMax, crew.hpNow + (newMax - crew.stats.maxHp));

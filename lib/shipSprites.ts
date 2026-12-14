@@ -92,6 +92,21 @@ export const SHIP_ROWS: string[][] = [
     "..eEEEEEEEEEEEEEEe..",
     "....................",
   ],
+  // 6 플라잉 더치맨 (GM 전용): 찢긴 이끼빛 돛, 도깨비불, 쇠사슬, 해골 선수상, 따개비 선체
+  [
+    "..Q.....Q.....Q.....",
+    "..m.....m.....m.....",
+    ".DDD...DDDD..DDDD...",
+    ".D.DD..DmDD..DmD.D..",
+    ".DDmD..D.DD..D.DD...",
+    "..D.D...DmD...D.D...",
+    "..m..c..m..c..m.....",
+    "xx.m..c..m..c..m.OO.",
+    "xKKKKKKKKKKKKKKKKOKO",
+    ".KQKnKQKnKQKnKQKKOO.",
+    "..dKKnKKKKnKKKKKd...",
+    "...q..c....q..c..q..",
+  ],
 ];
 
 export const SHIP_PALETTE: Record<string, string> = {
@@ -116,6 +131,16 @@ export const SHIP_PALETTE: Record<string, string> = {
   Y: "#cbd5e1",
   E: "#86efac", // 유령 빛
   e: "#15803d",
+  // 플라잉 더치맨
+  D: "#26362f", // 썩은 돛
+  m: "#2b1f14", // 검게 탄 돛대
+  Q: "#4ade80", // 도깨비불
+  q: "#15803d",
+  c: "#6b7280", // 쇠사슬
+  x: "#0b0f0e",
+  O: "#e7e5e4", // 해골 선수상
+  n: "#57534e", // 따개비
+  d: "#14532d", // 선체 아래 초록 빛
 };
 
 export function shipSvg(tier: number, scale: number, flip = false): string {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { drawBattle, endTime, H, shotTime, T, W } from "@/lib/battleScene";
 import type { BattleView } from "@/lib/fleetTypes";
-import { itemOf } from "@/lib/naval";
+import { DUTCHMAN_TIER, itemOf } from "@/lib/naval";
 import { ITEM_PX } from "@/lib/pixelIcons";
 import { setSfxOn, sfx, sfxOn } from "@/lib/sfx";
 import Px from "./Px";
@@ -44,15 +44,20 @@ export default function BattleReplay({ battle, myId, onClose }: { battle: Battle
       if (idx >= 0 && idx < log.shots.length) {
         const s = log.shots[idx];
         const weapon = log.gear ? log.gear[s.by].weapon : "cannon";
+        const kraken = (s.by === "a" ? log.a.shipTier : log.d.shipTier) === DUTCHMAN_TIER;
         if (firedRef.current < idx) {
           firedRef.current = idx;
-          if (skipRef.current === 0) sfx.fire(weapon);
+          if (skipRef.current === 0) {
+            if (kraken) sfx.kraken();
+            else sfx.fire(weapon);
+          }
         }
         if (landedRef.current < idx && t >= shotTime(idx) + T.shot * T.flight) {
           landedRef.current = idx;
           const target = s.by === "a" ? "d" : "a";
           if (skipRef.current === 0) {
             if (!s.hit) sfx.splash();
+            else if (kraken) sfx.hit(true, true);
             else if (log.gear?.[target].armor === "blackhole") sfx.absorb();
             else sfx.hit(s.crit, weapon === "hyunmoo");
           }

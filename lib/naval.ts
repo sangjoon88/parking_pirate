@@ -17,6 +17,8 @@ export type ShipDef = {
   armorSlots: number;
   price: number;
   desc: string;
+  /** GM(관리자)만 가질 수 있는 배. 조선소에서 팔지 않는다 */
+  gmOnly?: boolean;
 };
 
 export const SHIPS: ShipDef[] = [
@@ -26,7 +28,17 @@ export const SHIPS: ShipDef[] = [
   { tier: 3, name: "해적 갤리온", hp: 180, atk: 18, def: 6, weaponSlots: 3, armorSlots: 2, price: 400, desc: "검은 돛, 진짜 해적선" },
   { tier: 4, name: "철갑 함선", hp: 240, atk: 23, def: 9, weaponSlots: 3, armorSlots: 3, price: 700, desc: "포탑이 달린 강철 군함" },
   { tier: 5, name: "유령선", hp: 320, atk: 28, def: 12, weaponSlots: 4, armorSlots: 3, price: 1200, desc: "바다의 전설. 아무도 침몰시키지 못했다" },
+  { tier: 6, name: "플라잉 더치맨", hp: 2000, atk: 120, def: 80, weaponSlots: 6, armorSlots: 6, price: 0, desc: "영원히 바다를 떠도는 저주받은 배. 크라켄을 부른다 (GM 전용)", gmOnly: true },
 ];
+
+/** GM 전용 배 단계 (해전 연출: 폭풍 + 크라켄) */
+export const DUTCHMAN_TIER = 6;
+
+/** 조선소에서 살 수 있는 다음 배 (GM 전용 배는 팔지 않는다) */
+export function nextShip(tier: number): ShipDef | undefined {
+  const n = SHIPS[tier + 1];
+  return n && !n.gmOnly ? n : undefined;
+}
 
 export type ItemDef = { id: string; kind: "weapon" | "armor"; name: string; icon: string; power: number; price: number };
 

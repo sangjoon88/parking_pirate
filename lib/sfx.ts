@@ -170,6 +170,27 @@ export const sfx = {
     // 마지막에 금화 짤랑
     [1319, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.15, 0.04));
   },
+  /** 크라켄: 물속 웅웅거림 + 낮게 떨어지는 포효 */
+  kraken() {
+    if (sfxOn()) {
+      noise(0.9, 160, 0.5);
+      const a = ac();
+      if (a) {
+        const t = a.currentTime + 0.1;
+        const o = a.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(90, t);
+        o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
+        const g = a.createGain();
+        g.gain.setValueAtTime(0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+        o.connect(g).connect(a.destination);
+        o.start(t);
+        o.stop(t + 0.9);
+      }
+    }
+    buzz([60, 30, 140]);
+  },
   /** 금화 짤랑 */
   coin() {
     if (sfxOn()) [1319, 1568].forEach((f, i) => tone(f, i * 0.07, 0.15, 0.05));
